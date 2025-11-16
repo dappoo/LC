@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lihat Cuaca</title>
+  <meta name="description" content="Friendly weather viewer using Open-Meteo. Input city, see temperature, humidity, wind, precipitation, dark mode, PWA support." />
+  <style>
+    :root{
+      --bg:#eef6ff; --card:#ffffffdd; --muted:#64748b; --accent:#2563eb; --glass: rgba(255,255,255,0.6);
+      --dark-bg:#0b1220; --dark-card:#0f172a99; --dark-muted:#94a3b8;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,ui-sans-serif,system-ui,Arial;background:var(--bg);color:#071128;transition:background .25s,color .25s}
+    .app{max-width:980px;margin:20px auto;padding:18px}
+    .top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(135deg,var(--accent),#06b6d4);color:white;box-shadow:0 6px 18px rgba(37,99,235,0.18)}
+    h1{font-size:20px;margin:0}
+    .controls{display:flex;gap:8px;align-items:center}
+    input[type=text]{padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;background:white;min-width:180px}
+    select{padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;background:white}
+    button{padding:8px 12px;border-radius:10px;border:0;background:var(--accent);color:white;cursor:pointer}
+
+    .grid{display:grid;grid-template-columns:2fr 1fr;gap:14px}
+    .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(12,32,63,0.06)}
+    .row{display:flex;gap:12px;align-items:center}
+    .big-temp{font-size:48px;font-weight:700}
+    .muted{color:var(--muted)}
+    .stats{display:flex;gap:8px;margin-top:12px}
+    .stat{flex:1;background:rgba(255,255,255,0.7);padding:10px;border-radius:10px;text-align:center}
+
+    .sun{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:linear-gradient(135deg,#ffd54a,#ff8a00);box-shadow:0 8px 20px rgba(255,138,0,0.18);animation:spin 18s linear infinite}
+    @keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+    .chart-wrap{height:320px}
+
+    aside .small{font-size:13px;margin-top:6px}
+    .last-update{font-size:12px;color:var(--muted);margin-top:12px}
+
+    .dark{background:var(--dark-bg);color:#e6eef8}
+    .dark .card{background:var(--dark-card)}
+    .dark input, .dark select{background:#0b1220;color:#cbd5e1;border:1px solid #1f2937}
+    .dark .stat{background:rgba(15,23,42,0.45)}
+    .dark .forecast-item {
+      background: var(--dark-card);   
+      color: #e2e8f0;                 
+      box-shadow: 0 0 0 rgba(0,0,0,0); 
+    }
+    .dark .forecast-time,
+    .dark .forecast-date {
+      color: var(--dark-muted);       
+    }
+
+    @media(max-width:840px){.grid{grid-template-columns:1fr}.chart-wrap{height:220px}.big-temp{font-size:36px}}
+
+    .hint{font-size:13px;color:var(--muted)}
+    .forecast-scroll {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      scroll-snap-type: x mandatory;
+    }
+
+    .forecast-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+
+    .forecast-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    .dark .forecast-scroll::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+
+    .forecast-item {
+      min-width: 120px;
+      background: var(--card);
+      padding: 12px;
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+      scroll-snap-align: start;
+    }
+
+    .forecast-time {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .forecast-date {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+   
+    .forecast-scroll {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+      padding-bottom: 10px;
+      scroll-snap-type: x mandatory;
+
+      max-width: 100%;        
+      box-sizing: border-box; 
+    }
+
+    .forecast-item {
+      min-width: 120px;       
+      max-width: 120px;      
+      display: inline-block; 
+
+      background: var(--card);
+      padding: 12px;
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+      scroll-snap-align: start;
+    }
+    
+    .card {
+      overflow: hidden;
+    }
+
+   
+    .forecast-scroll {
+      min-width: 0;     
+      max-width: 100%;
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 10px;
+      scroll-snap-type: x mandatory;
+    }
+
+    .forecast-item {
+      flex: 0 0 auto;   
+      width: 120px;      
+      box-sizing: border-box;
+    }
+    
+    .dark .forecast-item {
+      background: var(--dark-card);   
+      color: #e2e8f0;                 
+      box-shadow: 0 0 0 rgba(0,0,0,0); 
+    }
+
+    .dark .forecast-time,
+    .dark .forecast-date {
+      color: var(--dark-muted);       
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">LC</div>
+        <div>
+          <h1>Lihat Cuaca</h1>
+          <div class="hint">Friendly & informative — Open-Meteo · PWA-ready</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <input id="cityInput" type="text" placeholder="Cari kota (contoh: Jakarta)" />
+        <select id="popular">
+          <option value="Jakarta">Jakarta</option>
+          <option value="Bandung">Bandung</option>
+          <option value="Surabaya">Surabaya</option>
+          <option value="Denpasar">Denpasar</option>
+          <option value="Yogyakarta">Yogyakarta</option>
+          <option value="Medan">Medan</option>
+          <option value="Makassar">Makassar</option>
+          <option value="Semarang">Semarang</option>
+          <option value="Palembang">Palembang</option>
+          <option value="Batam">Batam</option>
+          <option value="PekanBaru">PekanBaru</option>
+        </select>
+        <button id="searchBtn">Cari</button>
+        <button id="toggleTheme">Dark</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <main class="card">
+        <div class="row" style="justify-content:space-between">
+          <div style="display:flex;gap:12px;align-items:center">
+            <div id="vis" class="sun">☁️</div>
+            <div>
+              <div id="locationName" style="font-weight:600">Jakarta, ID</div>
+              <div class="muted" id="coords">lat -6.2 · lon 106.8</div>
+            </div>
+          </div>
+          <div style="text-align:right">
+            <div class="big-temp" id="currentTemp">—°C</div>
+            <div class="muted" id="desc">Hourly temperature</div>
+          </div>
+        </div>
+        <div class="chart-wrap" style="margin-top:12px">
+          <canvas id="tempChart"></canvas>
+        </div>
+
+        <h3 style="margin-top:20px">Today Forecast</h3>
+        <div id="forecastScroll" class="forecast-scroll"></div>
+
+
+
+        <div class="stats" id="statsRow" style="margin-top:12px">
+          <div class="stat">
+            <div class="muted">Humidity</div>
+            <div id="humidity">— %</div>
+          </div>
+          <div class="stat">
+            <div class="muted">Wind</div>
+            <div id="wind">— m/s</div>
+          </div>
+          <div class="stat">
+            <div class="muted">Precipitation</div>
+            <div id="precip">— mm</div>
+          </div>
+          <div class="stat">
+            <div class="muted">Next 24h avg</div>
+            <div id="avgTemp">—°C</div>
+          </div>
+        </div>
+      </main>
+
+      <aside class="card">
+        <div><b>Controls & Info</b></div>
+        <div class="small">Pilih kota dari dropdown atau ketik nama kota lalu tekan <b>Cari</b>.</div>
+
+        <div style="margin-top:12px">
+          <label><input type="checkbox" id="autoRefresh" checked /> Auto-refresh tiap 2 menit</label>
+        </div>
+
+        <div class="small" style="margin-top:10px">Popular cities quick pick:</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="quick" data-city="Jakarta">Jakarta</button>
+          <button class="quick" data-city="Bandung">Bandung</button>
+          <button class="quick" data-city="Surabaya">Surabaya</button>
+          <button class="quick" data-city="Denpasar">Denpasar</button>
+          <button class="quick" data-city="Medan">Medan</button>
+          <button class="quick" data-city="Makassar">Makassar</button>
+          <button class="quick" data-city="Semarang">Semarang</button>
+          <button class="quick" data-city="Palembang">Palembang</button>
+          <button class="quick" data-city="Batam">Batam</button>
+          <button class="quick" data-city="PekanBaru">PekanBaru</button>
+          <button class="quick" data-city="Malang">Malang</button>
+        </div>
+
+        <div class="last-update" id="lastUpdate">Last update: —</div>
+        <div class="small" style="margin-top:10px">Data by <a href="https://open-meteo.com" target="_blank">Open-Meteo</a>. Geocoding by Open-Meteo Geocoding API.</div>
+
+        <div style="margin-top:12px">Installable: tekan tombol "Add to Home Screen" di browser (PWA).</div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script> 
+    const GEOCODE_BASE = 'https://geocoding-api.open-meteo.com/v1/search?name='; 
+    const WEATHER_BASE = 'https://api.open-meteo.com/v1/forecast?hourly=temperature_2m,relativehumidity_2m,windspeed_10m,precipitation&timezone=Asia/Jakarta'; 
+
+    const cityInput = document.getElementById('cityInput');
+    const popular = document.getElementById('popular');
+    const searchBtn = document.getElementById('searchBtn');
+    const toggleTheme = document.getElementById('toggleTheme');
+    const vis = document.getElementById('vis');
+    const locationName = document.getElementById('locationName');
+    const coordsEl = document.getElementById('coords');
+    const currentTempEl = document.getElementById('currentTemp');
+    const descEl = document.getElementById('desc');
+    const humidityEl = document.getElementById('humidity');
+    const windEl = document.getElementById('wind');
+    const precipEl = document.getElementById('precip');
+    const avgTempEl = document.getElementById('avgTemp');
+    const lastUpdateEl = document.getElementById('lastUpdate');
+    const autoRefreshChk = document.getElementById('autoRefresh');
+
+    let tempChart;
+
+
+    function setTheme(dark){
+      if(dark){document.documentElement.classList.add('dark');document.body.classList.add('dark');toggleTheme.innerText='Light'}
+      else {document.documentElement.classList.remove('dark');document.body.classList.remove('dark');toggleTheme.innerText='Dark'}
+      localStorage.setItem('wv-dark', dark? '1':'0')
+    }
+    toggleTheme.addEventListener('click', ()=> setTheme(!(localStorage.getItem('wv-dark')==='1')) )
+    if(localStorage.getItem('wv-dark')==='1') setTheme(true)
+
+    async function geocode(city){
+      const q = encodeURIComponent(city);
+      const res = await fetch(GEOCODE_BASE + q + '&count=1');
+      const j = await res.json();
+      if(j && j.results && j.results.length) return j.results[0];
+      throw new Error('Kota tidak ditemukan');
+    }
+
+    async function fetchWeatherByCoords(lat, lon, name){
+      try{
+        const url = WEATHER_BASE + `&latitude=${lat}&longitude=${lon}`;
+        const r = await fetch(url);
+        const j = await r.json();
+        renderWeather(j, lat, lon, name);
+      }catch(e){console.error(e);alert('Gagal mengambil data cuaca: '+e.message)}
+    }
+
+    function renderWeather(json, lat, lon, name){
+      const times = json.hourly.time; 
+      const temps = json.hourly.temperature_2m;
+      const hums = json.hourly.relativehumidity_2m;
+      const winds = json.hourly.windspeed_10m;
+      const precs = json.hourly.precipitation;
+
+
+
+      const now = new Date();
+      let idx = times.findIndex(t=> new Date(t).getHours()===now.getHours() && new Date(t).getDate()===now.getDate());
+      if(idx<0) idx=0;
+      const sliceTimes = times.slice(idx, idx+24);
+      const sliceTemps = temps.slice(idx, idx+24);
+      const sliceHums = hums.slice(idx, idx+24);
+      const sliceWinds = winds.slice(idx, idx+24);
+      const slicePrecs = precs.slice(idx, idx+24);
+
+      locationName.innerText = name || (lat+','+lon);
+      coordsEl.innerText = `lat ${lat} · lon ${lon}`;
+      const curTemp = Math.round(sliceTemps[0]*10)/10;
+      currentTempEl.innerText = curTemp + '°C';
+      descEl.innerText = 'Hourly temperature';
+
+      if(slicePrecs[0] > 0.5) vis.innerText = '🌧️';
+      else if(curTemp >= 30) vis.innerText = '☀️';
+      else if(curTemp <= 18) vis.innerText = '🌙';
+      else vis.innerText = '⛅';
+
+      humidityEl.innerText = Math.round(sliceHums[0]) + ' %';
+      windEl.innerText = Math.round(sliceWinds[0]*10)/10 + ' m/s';
+      precipEl.innerText = Math.round(slicePrecs.reduce((a,b)=>a+b,0)*10)/10 + ' mm (next 24h)';
+      const avg = Math.round((sliceTemps.reduce((a,b)=>a+b,0)/sliceTemps.length)*10)/10;
+      avgTempEl.innerText = avg + '°C';
+      lastUpdateEl.innerText = 'Last update: ' + new Date().toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
+
+      const labels = sliceTimes.map(t => new Date(t).getHours()+':00');
+      const dataTemps = sliceTemps.map(x=>Math.round(x*10)/10);
+      const dataPrecs = slicePrecs.map(x=>Math.round(x*100)/100);
+
+      const ctx = document.getElementById('tempChart').getContext('2d');
+      if(tempChart) tempChart.destroy();
+      tempChart = new Chart(ctx,{
+        type:'bar',
+        data:{
+          labels:labels,
+          datasets:[
+            { type:'line', label:'Temperature (°C)', data:dataTemps, borderWidth:2, yAxisID:'y1', tension:0.3, fill:false },
+            { type:'bar', label:'Precipitation (mm)', data:dataPrecs, yAxisID:'y2', opacity:0.6 }
+          ]
+        },
+        options:{
+          responsive:true,
+          interaction:{mode:'index',intersect:false},
+          scales:{
+            y1:{type:'linear',position:'left',title:{display:true,text:'°C'}},
+            y2:{type:'linear',position:'right',title:{display:true,text:'mm'},grid:{drawOnChartArea:false}}
+          }
+        }
+      });
+      const scroll = document.getElementById('forecastScroll');
+      scroll.innerHTML = "";
+
+      for (let i = 0; i < 24; i++) {
+        const d = new Date(times[i]);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const bulan = d.toLocaleString('id-ID', { month: 'long' });
+        const yyyy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, '0');
+
+        const dateText = `${dd} ${bulan} ${yyyy}`;
+        const timeText = `${hh}.00`;
+
+        const temp = temps[i];
+
+        let icon = "⛅";
+        if (json.hourly.precipitation[i] > 0.5) icon = "🌧️";
+        else if (temp >= 30) icon = "☀️";
+        else if (temp <= 20) icon = "🌙";
+
+        const item = document.createElement("div");
+        item.className = "forecast-item";
+        item.innerHTML = `
+          <div style="font-size:22px;margin-bottom:6px">${icon}</div>
+          <div class="forecast-time">${timeText}</div>
+          <div style="font-weight:600; font-size:18px; margin:6px 0">${temp}°C</div>
+          <div class="forecast-date">${dateText}</div>
+        `;
+
+        scroll.appendChild(item);
+      }
+    }
+
+    searchBtn.addEventListener('click',async ()=>{
+      const city = cityInput.value.trim() || popular.value;
+      if(!city) return alert('Masukkan nama kota')
+      try{
+        searchBtn.disabled=true; searchBtn.innerText='Mencari...';
+        const g = await geocode(city);
+        await fetchWeatherByCoords(g.latitude, g.longitude, g.name + (g.country? (', '+g.country):''));
+      }catch(e){alert(e.message)}finally{searchBtn.disabled=false; searchBtn.innerText='Cari'}
+    });
+    popular.addEventListener('change', ()=>{cityInput.value = popular.value});
+    document.querySelectorAll('.quick').forEach(b=>b.addEventListener('click',async e=>{const c=e.target.dataset.city; cityInput.value=c; popular.value=c; searchBtn.click()}));
+
+    (async ()=>{
+      try{
+        const g = await geocode('Jakarta');
+        await fetchWeatherByCoords(g.latitude, g.longitude, g.name+', '+g.country);
+      }catch(e){console.error(e)}
+    })();
+
+    let refreshId = null;
+    function setupAuto(){
+      if(autoRefreshChk.checked){ refreshId = setInterval(()=>{ searchBtn.click() }, 2*60*1000); }
+      else if(refreshId){ clearInterval(refreshId); refreshId=null }
+    }
+    autoRefreshChk.addEventListener('change', setupAuto);
+    setupAuto();
+
+    if('serviceWorker' in navigator){
+      const swCode = `self.addEventListener('install', e=>{self.skipWaiting();});
+      self.addEventListener('activate', e=>{self.clients.claim();});
+      self.addEventListener('fetch', e=>{ /* simple pass-through for now */ });`;
+      const swBlob = new Blob([swCode],{type:'application/javascript'});
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).then(()=>console.log('SW registered')).catch(e=>console.warn('SW failed',e));
+
+      const manifest = {
+        name: 'Weather Viewer',
+        short_name: 'WeatherWV',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#eef6ff',
+        description: 'Friendly weather viewer (Open-Meteo)',
+        icons: [{src:'data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"192\" height=\"192\"><rect width=\"100%\" height=\"100%\" fill=\"%232563eb\"/><text x=\"50%\" y=\"50%\" dominant-baseline=\"middle\" text-anchor=\"middle\" font-size=\"72\" fill=\"white\">WV</text></svg>' , sizes:'192x192', type:'image/svg+xml'}]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)],{type:'application/json'});
+      const manifestURL = URL.createObjectURL(manifestBlob);
+      const link = document.createElement('link'); link.rel='manifest'; link.href = manifestURL; document.head.appendChild(link);
+    }
+  </script>
+</body>
+</html>
